@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SQL Analyst Agent · Muhammad Feros Fazaludeen</title>
+<meta name="description" content="Ask business questions in plain English about 99k real e-commerce orders. The agent writes safe SQL, runs it, and explains the result." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root { --ink:#111; --paper:#fbfaf5; --yellow:#f5c842; --pink:#f4a6c4; --green:#9fe0b0; --muted:#6b6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Space Grotesk',system-ui,sans-serif; color:var(--ink); background:var(--paper);
+         background-image:radial-gradient(#0000001a 1px,transparent 1px); background-size:22px 22px; }
+  main { max-width:980px; margin:0 auto; padding:28px 18px 60px; }
+  .card { background:#fff; border:2px solid var(--ink); border-radius:14px; box-shadow:5px 5px 0 var(--ink); padding:18px; }
+  header h1 { font-size:clamp(28px,5vw,44px); margin:0 0 6px; letter-spacing:-.02em; }
+  header p { margin:0; color:#333; max-width:720px; line-height:1.5; }
+  .tag { display:inline-block; font:600 11px 'JetBrains Mono',monospace; text-transform:uppercase; letter-spacing:.08em;
+         background:var(--yellow); border:2px solid var(--ink); border-radius:999px; padding:3px 10px; margin-bottom:12px; }
+  form { display:flex; gap:10px; margin:22px 0 12px; }
+  input { flex:1; font:inherit; font-size:17px; padding:14px 16px; border:2px solid var(--ink); border-radius:12px; outline:none; background:#fff; }
+  input:focus { box-shadow:3px 3px 0 var(--ink); }
+  button { font:600 16px 'Space Grotesk'; padding:0 22px; border:2px solid var(--ink); border-radius:12px; background:var(--pink);
+           box-shadow:3px 3px 0 var(--ink); cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { font:13px 'Space Grotesk'; background:#fff; border:1.5px solid var(--ink); border-radius:999px; padding:6px 12px; cursor:pointer; box-shadow:none; }
+  .chip:hover { background:var(--yellow); }
+  #out { margin-top:22px; display:grid; gap:16px; }
+  .answer { font-size:18px; line-height:1.55; }
+  .label { font:600 11px 'JetBrains Mono',monospace; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:8px; }
+  pre { margin:0; font:13px/1.5 'JetBrains Mono',monospace; white-space:pre-wrap; background:#111; color:#f5f5f0; padding:14px; border-radius:10px; }
+  .err { color:#b00020; font:12px 'JetBrains Mono',monospace; margin:6px 0 10px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid #e5e5e5; }
+  th { font:600 12px 'JetBrains Mono',monospace; background:#f6f4ea; position:sticky; top:0; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .scroll { max-height:340px; overflow:auto; border:1.5px solid var(--ink); border-radius:10px; }
+  details summary { cursor:pointer; font-weight:600; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .pill { font:12px 'JetBrains Mono',monospace; border:1.5px solid var(--ink); border-radius:999px; padding:2px 9px; background:var(--green); }
+  .pill.warn { background:var(--yellow); }
+  footer { margin-top:28px; font-size:13px; color:var(--muted); line-height:1.6; }
+  footer a { color:var(--ink); }
+  .spin { display:inline-block; width:14px; height:14px; border:2px solid var(--ink); border-right-color:transparent; border-radius:50%; animation:s 0.8s linear infinite; vertical-align:-2px; margin-right:8px; }
+  @keyframes s { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<main>
+  <header class="card">
+    <span class="tag">AI agent · live demo</span>
+    <h1>SQL Analyst Agent</h1>
+    <p>Ask a business question in plain English about <b>99,441 real orders</b> from Olist, a Brazilian marketplace (2016–2018).
+       The agent writes a read-only SQL query, checks it, runs it, fixes it if it fails, then charts and explains the result.</p>
+  </header>
+
+  <form id="f">
+    <input id="q" autocomplete="off" placeholder="e.g. Which states have the highest late delivery rate?" maxlength="500" />
+    <button id="go" type="submit">Ask</button>
+  </form>
+  <div class="chips" id="chips"></div>
+
+  <div id="out"></div>
+
+  <footer>
+    Built by <a href="https://github.com/Nseconds">Muhammad Feros Fazaludeen</a> ·
+    <a href="https://github.com/Nseconds/sql-analyst-agent">source code &amp; evaluation</a>.
+    Model: Gemini (free tier), so answers can be slow or briefly unavailable when the free quota runs out.
+    Data: Olist Brazilian E-Commerce Public Dataset (Kaggle), CC BY-NC-SA 4.0. Money is in Brazilian reais (BRL).
+  </footer>
+</main>
+
+<script>
+const EXAMPLES = [
+  'Show monthly revenue for 2017',
+  'Top 5 product categories by revenue',
+  'What percentage of delivered orders arrived late?',
+  'Compare review scores for late and on-time deliveries',
+  'Which payment types are most used?',
+  'Average delivery time by customer state, slowest 10',
+];
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let chart;
+
+for (const e of EXAMPLES) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'chip'; b.textContent = e;
+  b.onclick = () => { $('#q').value = e; run(); };
+  $('#chips').append(b);
+}
+$('#f').onsubmit = (e) => { e.preventDefault(); run(); };
+
+const fmt = (v) => typeof v === 'number' ? (Number.isInteger(v) ? v.toLocaleString('en-IN') : v.toLocaleString('en-IN', { maximumFractionDigits: 2 })) : esc(v ?? '—');
+
+async function run() {
+  const question = $('#q').value.trim();
+  if (!question) return;
+  $('#go').disabled = true;
+  $('#out').innerHTML = `<div class="card"><span class="spin"></span>Writing and checking SQL…</div>`;
+  try {
+    const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question }) });
+    const d = await r.json();
+    render(d);
+  } catch {
+    $('#out').innerHTML = `<div class="card">Network error. Please try again.</div>`;
+  } finally {
+    $('#go').disabled = false;
+  }
+}
+
+function render(d) {
+  if (chart) { chart.destroy(); chart = null; }
+  if (d.error) { $('#out').innerHTML = `<div class="card">${esc(d.error)}</div>`; return; }
+  const fixes = (d.steps || []).filter((s) => s.error).length;
+  let html = `<div class="card"><div class="label">Answer</div><div class="answer">${esc(d.answer)}</div>
+    <div class="row" style="margin-top:10px">
+      <span class="pill ${d.status === 'ok' ? '' : 'warn'}">${esc(d.status)}</span>
+      ${fixes ? `<span class="pill warn">self-corrected ${fixes}×</span>` : ''}
+      ${d.table ? `<span class="pill">${d.table.rows.length} row${d.table.rows.length === 1 ? '' : 's'}</span>` : ''}
+    </div></div>`;
+  if (d.chart && d.chart.type !== 'none') html += `<div class="card"><canvas id="c" height="120"></canvas></div>`;
+  if (d.table && d.table.rows.length) {
+    const nums = d.table.columns.map((_, i) => d.table.rows.every((r) => typeof r[i] === 'number' || r[i] === null));
+    html += `<div class="card"><div class="label">Result</div><div class="scroll"><table><thead><tr>${d.table.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${
+      d.table.rows.map((r) => `<tr>${r.map((v, i) => `<td class="${nums[i] ? 'num' : ''}">${fmt(v)}</td>`).join('')}</tr>`).join('')
+    }</tbody></table></div></div>`;
+  }
+  if (d.steps && d.steps.length) {
+    html += `<div class="card"><details ${fixes ? 'open' : ''}><summary>SQL${d.steps.length > 1 ? ` (${d.steps.length} attempts)` : ''}</summary><div style="margin-top:10px">${
+      d.steps.map((s, i) => `${d.steps.length > 1 ? `<div class="label">Attempt ${i + 1}</div>` : ''}<pre>${esc(s.sql)}</pre>${s.error ? `<div class="err">✗ ${esc(s.error)}</div>` : ''}`).join('<div style="height:8px"></div>')
+    }</div></details></div>`;
+  }
+  $('#out').innerHTML = html;
+  if (d.chart && d.chart.type !== 'none' && window.Chart) {
+    const xi = d.table.columns.indexOf(d.chart.x), yi = d.table.columns.indexOf(d.chart.y);
+    chart = new Chart($('#c'), {
+      type: d.chart.type,
+      data: { labels: d.table.rows.map((r) => r[xi]), datasets: [{ label: d.chart.y, data: d.table.rows.map((r) => r[yi]),
+        backgroundColor: '#f4a6c4', borderColor: '#111', borderWidth: 2, pointRadius: 3, tension: 0.25 }] },
+      options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } },
+    });
+  }
+}
+</script>
+</body>
+</html>

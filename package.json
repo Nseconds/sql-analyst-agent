@@ -1,0 +1,27 @@
+{
+  "name": "sql-analyst-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ask business questions in plain English; get safe SQL, the result, a chart and a short answer. Olist e-commerce data, Gemini, SQLite.",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "eval:gold": "tsx scripts/check-gold.ts",
+    "ask": "tsx scripts/ask.ts",
+    "build-db": "python3 scripts/build_db.py",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.6.0"
+  },
+  "license": "MIT"
+}
