@@ -151,18 +151,30 @@ function validChart(c: Chart | undefined, t: Table): Chart {
 
 // ------------------------------------------------------------------ Gemini adapter
 export function gemini(apiKey: string, model = 'gemini-3.8-flash'): Llm {
+  // Newest model first, then a lighter fallback; retry on overload (503) and rate limits (429).
+  const models = [...new Set([model, 'gemini-3.5-flash-lite'])];
   return async (system, user) => {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 1024 },
-      }),
-    });
-    if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    const d = await r.json();
-    return d.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '';
+    let last = '';
+    for (const m of models) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents: [{ role: 'user', parts: [{ text: user }] }],
+            generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 1024 },
+          }),
+        });
+        if (r.ok) {
+          const d = await r.json();
+          return d.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '';
+        }
+        last = `Gemini ${m} ${r.status}: ${(await r.text()).slice(0, 200)}`;
+        if (![429, 500, 503].includes(r.status)) break;
+        await new Promise((ok) => setTimeout(ok, 800 * (attempt + 1)));
+      }
+    }
+    throw new Error(last);
   };
 }

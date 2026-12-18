@@ -13,7 +13,7 @@ export default async function handler(req: any, res: any) {
   if (!process.env.GEMINI_API_KEY) return res.status(503).json({ error: 'no key' });
   const { questions, must_refuse } = JSON.parse(readFileSync(join(process.cwd(), 'eval', 'questions.json'), 'utf8'));
   const run = openDb();
-  const llm = gemini(process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL);
+  const llm = gemini(process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || undefined);
   const t0 = Date.now();
   try {
     if (req.query?.refuse !== undefined) {

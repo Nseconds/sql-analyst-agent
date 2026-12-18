@@ -22,7 +22,7 @@ export default async function handler(req: any, res: any) {
   if (!process.env.GEMINI_API_KEY) return res.status(503).json({ error: 'The demo is being set up (no model key yet).' });
 
   try {
-    const result = await ask(question, gemini(process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL), openDb());
+    const result = await ask(question, gemini(process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || undefined), openDb());
     return res.status(200).json(result);
   } catch (e) {
     console.error(e);
