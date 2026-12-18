@@ -150,9 +150,9 @@ function validChart(c: Chart | undefined, t: Table): Chart {
 }
 
 // ------------------------------------------------------------------ Gemini adapter
-export function gemini(apiKey: string, model = 'gemini-3.8-flash'): Llm {
-  // Newest model first, then a lighter fallback; retry on overload (503) and rate limits (429).
-  const models = [...new Set([model, 'gemini-3.5-flash-lite'])];
+export function gemini(apiKey: string, model = 'gemini-3.5-flash-lite'): Llm {
+  // Fast Flash-Lite first, then 3.8 Flash as a fallback; retry on overload (503) and rate limits (429).
+  const models = [...new Set([model, 'gemini-3.8-flash'])];
   return async (system, user) => {
     let last = '';
     for (const m of models) {
@@ -165,7 +165,7 @@ export function gemini(apiKey: string, model = 'gemini-3.8-flash'): Llm {
             contents: [{ role: 'user', parts: [{ text: user }] }],
             generationConfig: { temperature: 0, responseMimeType: 'application/json', maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } },
           }),
-          signal: AbortSignal.timeout(25_000),
+          signal: AbortSignal.timeout(20_000),
         }).catch((e) => ({ ok: false, status: 504, text: async () => String(e), json: async () => ({}) }) as unknown as Response);
         if (r.ok) {
           const d = await r.json();
